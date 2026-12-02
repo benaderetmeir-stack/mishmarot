@@ -1066,14 +1066,14 @@ async function spontFromProfile(){
     const start=$('pSpontStart').value,end=$('pSpontEnd').value;
     const matchingS=_shifts.find(s=>s.date===freeDate&&s.start===start&&s.end===end)||_shifts.find(s=>s.date===freeDate);
     if(matchingS){shift=matchingS;if(!_ap[shift.id])_ap[shift.id]={};if(!_ap[shift.id][emp.role])_ap[shift.id][emp.role]=[];if(!_ap[shift.id][emp.role].includes(empId)){_ap[shift.id][emp.role].push(empId);await fbSet('approvals',shift.id,_ap[shift.id]);}}
-    else{const name=$('pSpontName').value||'ספונטני';const id=genId();shift={id,date:freeDate,name,start,end,needs:{}};shift.needs[emp.role]=1;await fbSet('shifts',id,shift);if(!_ap[id])_ap[id]={};if(!_ap[id][emp.role])_ap[id][emp.role]=[];_ap[id][emp.role].push(empId);await fbSet('approvals',id,_ap[id]);}
+    else{const name=$('pSpontName').value||'ספונטני';const id=genId();shift={id,date:freeDate,name,start,end,needs:{}};shift.needs[emp.role]=1;shift._created=true;{const sv={...shift};delete sv._created;await fbSet('shifts',id,sv);}if(!_ap[id])_ap[id]={};if(!_ap[id][emp.role])_ap[id][emp.role]=[];_ap[id][emp.role].push(empId);await fbSet('approvals',id,_ap[id]);}
   }else{
     const shiftId=$('pSpontShift').value;shift=_shifts.find(s=>s.id===shiftId);
     if(!shift){toast('בחר משמרת או הזן תאריך','error');return;}
     if(!_ap[shiftId])_ap[shiftId]={};if(!_ap[shiftId][emp.role])_ap[shiftId][emp.role]=[];
     if(!_ap[shiftId][emp.role].includes(empId)){_ap[shiftId][emp.role].push(empId);await fbSet('approvals',shiftId,_ap[shiftId]);}
   }
-  if(!_ap[shift.id])_ap[shift.id]={};if(!_ap[shift.id]._spont)_ap[shift.id]._spont=[];if(!_ap[shift.id]._spont.includes(empId)){_ap[shift.id]._spont.push(empId);await fbSet('approvals',shift.id,_ap[shift.id]);}
+  if(!_ap[shift.id])_ap[shift.id]={};if(!_ap[shift.id]._spont)_ap[shift.id]._spont=[];if(!_ap[shift.id]._spont.includes(empId)){_ap[shift.id]._spont.push(empId);await fbSet('approvals',shift.id,_ap[shift.id]);if(!shift._created)await bumpNeeds(shift,emp.role,1);}
   toast('✅ '+emp.name+' שובץ');
   showWaModal([{label:emp.name,phone:emp.phone,msg:waSpontMsg(emp,shift)}]);
 }
@@ -1336,15 +1336,18 @@ async function cancelAvail(empId,shiftId){
   if(emp&&shift)showWaModal([{label:emp.name,phone:emp.phone,msg:waCancelMsg(emp,shift)}]);
   loadApproveWeek();
 }
+async function bumpNeeds(shift,role,delta){const cur=_shifts.find(x=>x.id===shift.id)||shift;const needs={...(cur.needs||{})};needs[role]=Math.max(0,(Number(needs[role])||0)+delta);const upd={...cur,needs};delete upd._new;await fbSet('shifts',shift.id,upd);shift.needs=needs;const i=_shifts.findIndex(x=>x.id===shift.id);if(i!==-1)_shifts[i]=upd;if(_cf[shift.id]&&!_cf[shift.id].dirty){markDirty(shift.id);}}
 async function cancelSpontaneous(empId,shiftId){
   if(!_ap[shiftId])return;
+  let wasSpont=false;
   if(Array.isArray(_ap[shiftId]._spont)){
     const i=_ap[shiftId]._spont.indexOf(empId);
-    if(i!==-1)_ap[shiftId]._spont.splice(i,1);
+    if(i!==-1){_ap[shiftId]._spont.splice(i,1);wasSpont=true;}
   }
   RK.forEach(r=>{const a=_ap[shiftId][r]||[],i=a.indexOf(empId);if(i!==-1)a.splice(i,1);});
   await fbSet('approvals',shiftId,_ap[shiftId]);
   const emp=_emps.find(e=>e.id===empId),shift=_shifts.find(s=>s.id===shiftId);
+  if(wasSpont&&emp&&shift)await bumpNeeds(shift,emp.role,-1);
   toast('שיבוץ ספונטני של '+(emp?.name||'')+' בוטל','error');
   if(emp&&shift)showWaModal([{label:emp.name,phone:emp.phone,msg:waCancelMsg(emp,shift)}]);
   loadApproveWeek();
@@ -1376,9 +1379,9 @@ async function doSpont(){
     const start=$('spontStart').value,end=$('spontEnd').value;
     const matching=_shifts.find(s=>s.date===freeDate&&s.start===start&&s.end===end)||_shifts.find(s=>s.date===freeDate);
     if(matching){shift=matching;if(!_ap[shift.id])_ap[shift.id]={};if(!_ap[shift.id][emp.role])_ap[shift.id][emp.role]=[];if(!_ap[shift.id][emp.role].includes(empId)){_ap[shift.id][emp.role].push(empId);await fbSet('approvals',shift.id,_ap[shift.id]);}}
-    else{const name=$('spontName').value||'ספונטני';const id=genId();shift={id,date:freeDate,name,start,end,needs:{}};shift.needs[emp.role]=1;await fbSet('shifts',id,shift);if(!_ap[id])_ap[id]={};if(!_ap[id][emp.role])_ap[id][emp.role]=[];_ap[id][emp.role].push(empId);await fbSet('approvals',id,_ap[id]);}
+    else{const name=$('spontName').value||'ספונטני';const id=genId();shift={id,date:freeDate,name,start,end,needs:{}};shift.needs[emp.role]=1;shift._created=true;{const sv={...shift};delete sv._created;await fbSet('shifts',id,sv);}if(!_ap[id])_ap[id]={};if(!_ap[id][emp.role])_ap[id][emp.role]=[];_ap[id][emp.role].push(empId);await fbSet('approvals',id,_ap[id]);}
   } else {toast('בחר משמרת קיימת או הזן תאריך','error');return;}
-  if(!_ap[shift.id])_ap[shift.id]={};if(!_ap[shift.id]._spont)_ap[shift.id]._spont=[];if(!_ap[shift.id]._spont.includes(empId)){_ap[shift.id]._spont.push(empId);await fbSet('approvals',shift.id,_ap[shift.id]);}
+  if(!_ap[shift.id])_ap[shift.id]={};if(!_ap[shift.id]._spont)_ap[shift.id]._spont=[];if(!_ap[shift.id]._spont.includes(empId)){_ap[shift.id]._spont.push(empId);await fbSet('approvals',shift.id,_ap[shift.id]);if(!shift._created)await bumpNeeds(shift,emp.role,1);}
   closeModal('spontModal');toast('✅ '+emp.name+' שובץ');
   showWaModal([{label:emp.name,phone:emp.phone,msg:waSpontMsg(emp,shift)}]);loadApproveWeek();if($('weekStart').value)loadWeek();
 }
@@ -2078,4 +2081,3 @@ document.addEventListener('DOMContentLoaded',()=>{
 </script>
 </body>
 </html>
-
