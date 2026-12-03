@@ -735,8 +735,10 @@ function mergeEmps(){_emps=_empPub.map(e=>({...e,...(_empPriv[e.id]||{})}));}
 async function saveEmp(id,obj){
   const pub={},priv={};
   Object.keys(obj).forEach(k=>{if(k==='id')return;(PRIV_FIELDS.includes(k)?priv:pub)[k]=obj[k];});
-  await fbSet('employees',id,pub);
+  // Private part FIRST: if it is rejected nothing else is touched, so the
+  // public document can never lose fields that did not reach the private one.
   await fbSet('employeesPrivate',id,priv);
+  await fbSet('employees',id,pub);
 }
 const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 async function fbSet(c,id,d){if(_readOnlyAdminView){toast('🔍 מצב צפייה בלבד - לא ניתן לשמור שינויים','error');throw new Error('מצב צפייה בלבד - השינוי לא נשמר');}await setDoc(bd(c,id),d);}
