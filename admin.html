@@ -1,105 +1,456 @@
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>משמרות – ניהול מערכת</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5f0e8;--surface:#fffdf7;--surface2:#f0e8d8;--border:#d4c4a0;--accent:#8b6914;--text:#2c1f0a;--text2:#7a6540;--green:#2d7a3a;--red:#c0392b;--orange:#c45f0a;--radius:12px;--shadow:0 4px 20px rgba(139,105,20,0.15);}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:"Heebo",sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+.topbar{background:var(--surface);border-bottom:2px solid var(--border);padding:0 20px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.topbar h1{font-size:18px;font-weight:800;color:var(--accent);}
+.btn-logout{padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--text2);font-family:"Heebo",sans-serif;font-size:12px;cursor:pointer;}
+.content{padding:20px;max-width:1000px;margin:0 auto;}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;text-align:center;box-shadow:var(--shadow);}
+.stat-num{font-size:28px;font-weight:900;color:var(--accent);}
+.stat-label{font-size:11px;color:var(--text2);font-weight:600;margin-top:4px;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px;box-shadow:var(--shadow);}
+.card-title{font-size:16px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;}
+.search{width:100%;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:"Heebo",sans-serif;font-size:14px;margin-bottom:14px;}
+.tabs{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:4px;margin-bottom:16px;width:fit-content;}
+.tab{padding:8px 16px;border:none;border-radius:8px;font-family:"Heebo",sans-serif;font-size:13px;font-weight:600;cursor:pointer;background:transparent;color:var(--text2);}
+.tab.active{background:var(--accent);color:#fff;}
+table{width:100%;border-collapse:collapse;}
+th{text-align:right;padding:10px;font-size:12px;font-weight:700;color:var(--text2);border-bottom:2px solid var(--border);background:var(--surface2);}
+td{padding:10px;font-size:13px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.badge-active{background:rgba(45,122,58,0.12);color:var(--green);border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;}
+.badge-inactive{background:rgba(192,57,43,0.12);color:var(--red);border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;}
+.badge-archived{background:rgba(139,105,20,0.12);color:var(--accent);border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;}
+.btn-sm{padding:5px 10px;border-radius:6px;font-family:"Heebo",sans-serif;font-size:11px;font-weight:600;cursor:pointer;}
+.btn-red{background:rgba(192,57,43,0.1);color:var(--red);border:1px solid rgba(192,57,43,0.3);}
+.btn-green{background:rgba(45,122,58,0.1);color:var(--green);border:1px solid rgba(45,122,58,0.3);}
+.btn-blue{background:rgba(37,99,168,0.1);color:#2563a8;border:1px solid rgba(37,99,168,0.3);}
+.btn-purple{background:rgba(124,58,237,0.1);color:#7c3aed;border:1px solid rgba(124,58,237,0.3);}
+.btn-orange{background:rgba(196,95,10,0.1);color:var(--orange);border:1px solid rgba(196,95,10,0.3);}
+.btn-gray{background:var(--surface2);color:var(--text2);border:1px solid var(--border);}
+.actions{display:flex;gap:4px;flex-wrap:wrap;}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(44,31,10,0.5);z-index:500;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;width:480px;max-width:95vw;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow);}
+.modal h3{font-size:17px;font-weight:800;margin-bottom:18px;}
+.modal-footer{display:flex;gap:8px;margin-top:20px;justify-content:flex-end;}
+.detail-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.detail-row:last-child{border-bottom:none;}
+.detail-label{color:var(--text2);font-weight:600;}
+@media(max-width:680px){.stats{grid-template-columns:1fr 1fr;}.actions{flex-direction:column;}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>🍽️ ניהול מערכת משמרות</h1>
+  <div style="display:flex;align-items:center;gap:10px">
+    <a href="sysstatus.html" target="_blank" style="font-size:12px;color:var(--text2);text-decoration:underline">🟢 מצב מערכת</a>
+    <button class="btn-logout" id="logoutBtn">יציאה</button>
+  </div>
+</div>
 
-    // Shared check: is this request coming from someone who belongs to
-    // this specific business (its manager, one of its employees, via the
-    // custom claim minted by verifyEmployeeLogin), or the super-admin?
-    function isBusinessMember(businessId) {
-      return request.auth != null &&
-        (request.auth.uid == businessId ||
-         request.auth.token.get('businessId', '') == businessId ||
-         request.auth.uid == 'C4tCzUpOTge4goOkf9RO1YqEKqL2');
-    }
+<div class="content">
+  <div class="stats">
+    <div class="stat-card"><div class="stat-num" id="totalB">—</div><div class="stat-label">סה"כ עסקים</div></div>
+    <div class="stat-card"><div class="stat-num" id="activeB">—</div><div class="stat-label">פעילים</div></div>
+    <div class="stat-card"><div class="stat-num" id="inactiveB">—</div><div class="stat-label">מושבתים</div></div>
+    <div class="stat-card"><div class="stat-num" id="todayB">—</div><div class="stat-label">הצטרפו היום</div></div>
+  </div>
 
-    // Public system status marker (used by status.html). Contains only a
-    // date, a timestamp, and a true/false flag - no business data at all.
-    // Only the scheduled backup Cloud Function (via the trusted Admin SDK,
-    // which bypasses these rules) can write it; no client can write here.
-    match /system/status {
-      allow read: if true;
-      allow write: if false;
-    }
+  <div class="card">
+    <div class="card-title">
+      <span>👥 עסקים</span>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="active">פעילים</button>
+      <button class="tab" data-tab="inactive">מושבתים</button>
+      <button class="tab" data-tab="archived">ארכיון</button>
+      <button class="tab" data-tab="all">הכל</button>
+    </div>
+    <input class="search" id="searchInput" placeholder="🔍 חיפוש לפי שם עסק או אימייל..."/>
+    <div id="businessList" style="overflow-x:auto"></div>
+  </div>
+</div>
 
-    // Login rate-limit counters: server (Admin SDK) only, never clients.
-    match /loginAttempts/{docId} {
-      allow read, write: if false;
-    }
+<!-- DETAILS MODAL -->
+<div class="modal-overlay" id="detailsModal">
+<div class="modal">
+  <h3>📋 פרטי עסק</h3>
+  <div id="detailsContent"></div>
+  <div class="modal-footer">
+    <button class="btn-sm btn-gray" onclick="document.getElementById('detailsModal').classList.remove('open')">סגור</button>
+  </div>
+</div>
+</div>
 
-    // Reserved business codes: written only by the generateBusinessCode
-    // Cloud Function (Admin SDK). Clients can never read or write them.
-    match /businessCodes/{code} {
-      allow read, write: if false;
-    }
+<!-- CONFIRM MODAL -->
+<div class="modal-overlay" id="confirmModal">
+<div class="modal" style="width:380px">
+  <h3 id="confirmTitle">אישור</h3>
+  <p id="confirmMsg" style="color:var(--text2);font-size:14px;line-height:1.7"></p>
+  <div class="modal-footer">
+    <button class="btn-sm btn-gray" onclick="document.getElementById('confirmModal').classList.remove('open')">ביטול</button>
+    <button class="btn-sm btn-red" id="confirmOkBtn">אישור</button>
+  </div>
+</div>
+</div>
 
-    // Business documents. Only the owner and the super-admin can read one;
-    // there is NO public listing (the super-admin panel lists them).
-    match /businesses/{businessId} {
-      allow list: if request.auth != null &&
-                     request.auth.uid == 'C4tCzUpOTge4goOkf9RO1YqEKqL2';
-      allow get: if request.auth != null &&
-                    (request.auth.uid == businessId || request.auth.uid == 'C4tCzUpOTge4goOkf9RO1YqEKqL2');
-      // A business can only be created with a code reserved for that same
-      // account, as an ACTIVE business, with only the expected fields and
-      // sane lengths. (Owners cannot create themselves as archived, etc.)
-      allow create: if request.auth != null && request.auth.uid == businessId &&
-                    request.resource.data.keys().hasOnly(['name','email','phone','uid','businessCode','createdAt','createdDate','active']) &&
-                    request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 &&
-                    request.resource.data.email is string && request.resource.data.email.size() <= 200 &&
-                    request.resource.data.phone is string && request.resource.data.phone.size() <= 40 &&
-                    request.resource.data.uid == businessId &&
-                    request.resource.data.active == true &&
-                    request.resource.data.businessCode is string &&
-                    get(/databases/$(database)/documents/businessCodes/$(request.resource.data.businessCode)).data.businessId == businessId;
-      // Only the super-admin changes a business document (status, archive,
-      // code). The manager app never writes it, so owners get no update right.
-      allow update: if request.auth != null &&
-                    request.auth.uid == 'C4tCzUpOTge4goOkf9RO1YqEKqL2';
-      allow delete: if request.auth != null && request.auth.uid == 'C4tCzUpOTge4goOkf9RO1YqEKqL2';
-    }
+<script type="module">
+const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import{initializeAppCheck,ReCaptchaEnterpriseProvider}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check.js";
+import{getAuth,sendPasswordResetEmail,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import{getFirestore,collection,doc,updateDoc,onSnapshot,setDoc,deleteDoc,getDocs}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import{getFunctions,httpsCallable}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 
-    // ---------- Validated collections ----------
+const FC={apiKey:"AIzaSyAVZYCXAfE7vQyIpUCTtbWGr6SY_iPZ2ds",authDomain:"mishmarot-2506e.firebaseapp.com",projectId:"mishmarot-2506e",storageBucket:"mishmarot-2506e.firebasestorage.app",messagingSenderId:"386147385377",appId:"1:386147385377:web:6d1c876b94077888e16360"};
+const app=initializeApp(FC);
+initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider('6LdbFEotAAAAAEMnJrsryKE9WpytV8RAIZ2DnyjP'),isTokenAutoRefreshEnabled:true});
+const auth=getAuth(app);
+const db=getFirestore(app);
+const functions=getFunctions(app);
+const $=id=>document.getElementById(id);
 
-    match /businesses/{businessId}/employees/{empId} {
-      allow read, delete: if isBusinessMember(businessId);
-      allow create, update: if isBusinessMember(businessId) &&
-        request.resource.data.name is string &&
-        request.resource.data.name.size() > 0 &&
-        request.resource.data.name.size() < 100 &&
-        (!('code' in request.resource.data) ||
-          (request.resource.data.code is string && request.resource.data.code.size() < 20)) &&
-        (!('phone' in request.resource.data) || request.resource.data.phone is string);
-    }
+// Admin auth - real Firebase Authentication (the super-admin account you created).
+// The password is never stored in this file; it's entered fresh and verified by Firebase.
+// Firebase keeps the session persisted across reloads, so this only asks again after logout
+// or in a new browser.
+const ADMIN_SIGNED_OUT_KEY='mishmarot_admin_signed_out';
+const SUPERADMIN_UID='C4tCzUpOTge4goOkf9RO1YqEKqL2';
 
-    match /businesses/{businessId}/clockins/{ckId} {
-      allow read, delete: if isBusinessMember(businessId);
-      allow create, update: if isBusinessMember(businessId) &&
-        request.resource.data.entries is list &&
-        request.resource.data.entries.size() < 500;
-    }
+async function ensureAdminAuth(){
+  // Defensive check, independent of Firebase's own state: if we explicitly
+  // logged out before, NEVER trust a resumed/suspended page instance that
+  // still looks "logged in" in memory - always force a fresh credential
+  // prompt. This protects against mobile browsers, "Add to Home Screen"
+  // shortcuts, or back/forward-cache resuming a suspended page instead of
+  // truly reloading it (which would otherwise skip this whole check).
+  if(localStorage.getItem(ADMIN_SIGNED_OUT_KEY)){
+    await signOut(auth).catch(()=>{});
+  }
+  return new Promise((resolve)=>{
+    const unsub=onAuthStateChanged(auth,async(user)=>{
+      unsub(); // only act on the FIRST auth check when the page loads.
+      // Without this, a later signOut() (from clicking "יציאה") would
+      // fire this same listener again and immediately re-prompt for a
+      // password right there on the page, instead of just navigating
+      // away cleanly to login.html like it should.
+      // Only the real super-admin account passes. A signed-in business manager
+      // or employee on this browser must NOT be treated as admin.
+      if(user && user.uid===SUPERADMIN_UID && !localStorage.getItem(ADMIN_SIGNED_OUT_KEY)){resolve(user);return;}
+      if(user && user.uid!==SUPERADMIN_UID){await signOut(auth).catch(()=>{});}
+      const email=prompt('אימייל מנהל מערכת:');
+      if(!email){alert('נדרש אימייל');window.location.href='login.html';return;}
+      const pass=prompt('סיסמת מנהל מערכת:');
+      if(!pass){alert('נדרשת סיסמה');window.location.href='login.html';return;}
+      try{
+        const cred=await signInWithEmailAndPassword(auth,email,pass);
+        localStorage.removeItem(ADMIN_SIGNED_OUT_KEY);
+        resolve(cred.user);
+      }catch(err){
+        alert('התחברות נכשלה: '+err.message);
+        window.location.href='login.html';
+      }
+    });
+  });
+}
 
-    // ---------- Everything else: same access, no extra validation yet ----------
+// Auto-logout after a period of inactivity. This is a powerful panel
+// (can view/archive/delete any business), so it shouldn't stay open
+// indefinitely on an unattended computer/phone even if nobody clicks
+// "logout".
+//
+// Two mechanisms, because a plain timer alone isn't reliable on mobile:
+// on a phone, closing the browser app pauses JavaScript entirely, so a
+// setTimeout that hasn't fired yet just never fires - meaning "close the
+// app and come back an hour later" would NOT log you out with a timer
+// alone. To catch that case too, we also stamp the real clock time of the
+// last activity into localStorage, and check the real elapsed time
+// whenever the page becomes visible again (app reopened, tab refocused).
+const ADMIN_IDLE_TIMEOUT_MS=15*60*1000; // 15 minutes
+const ADMIN_LAST_ACTIVITY_KEY='mishmarot_admin_last_activity';
+let _idleTimer=null;
 
-    match /businesses/{businessId}/absences/{absId} {
-      allow read, write: if isBusinessMember(businessId);
-    }
-    match /businesses/{businessId}/shifts/{shiftId} {
-      allow read, write: if isBusinessMember(businessId);
-    }
-    match /businesses/{businessId}/approvals/{approvalId} {
-      allow read, write: if isBusinessMember(businessId);
-    }
-    match /businesses/{businessId}/availability/{availId} {
-      allow read, write: if isBusinessMember(businessId);
-    }
-    match /businesses/{businessId}/confirmed/{confirmedId} {
-      allow read, write: if isBusinessMember(businessId);
-    }
-    match /businesses/{businessId}/deletedEmployees/{delId} {
-      allow read, write: if isBusinessMember(businessId);
-    }
-    match /businesses/{businessId}/settings/{settingId} {
-      allow read, write: if isBusinessMember(businessId);
-    }
+async function forceIdleLogout(){
+  if(_idleTimer)clearTimeout(_idleTimer);
+  localStorage.removeItem(ADMIN_LAST_ACTIVITY_KEY);
+  localStorage.setItem(ADMIN_SIGNED_OUT_KEY,'1');
+  try{await signOut(auth);}catch(e){}
+  alert('התנתקת אוטומטית עקב חוסר פעילות. יש להתחבר שוב.');
+  window.location.href='login.html';
+}
+
+function markActivity(){
+  localStorage.setItem(ADMIN_LAST_ACTIVITY_KEY,String(Date.now()));
+  if(_idleTimer)clearTimeout(_idleTimer);
+  _idleTimer=setTimeout(forceIdleLogout,ADMIN_IDLE_TIMEOUT_MS);
+}
+
+function checkRealElapsedTime(){
+  const last=Number(localStorage.getItem(ADMIN_LAST_ACTIVITY_KEY)||0);
+  if(last&&Date.now()-last>ADMIN_IDLE_TIMEOUT_MS){
+    forceIdleLogout();
+  }else{
+    markActivity(); // resets both the stamp and the in-tab timer
   }
 }
+
+['mousemove','keydown','mousedown','touchstart','scroll'].forEach(evt=>{
+  document.addEventListener(evt,markActivity,{passive:true});
+});
+// Catches: reopening the browser app on mobile, switching back to this tab
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible')checkRealElapsedTime();
+});
+window.addEventListener('focus',checkRealElapsedTime);
+
+// Mobile browsers (especially on the back button / recent-tabs / app-switch)
+// often restore a page from "bfcache" - a frozen snapshot of exactly how it
+// looked before you left, WITHOUT re-running any of this page's code. That
+// snapshot can still show "logged in" even after you clicked logout, since
+// it never re-checks anything. Force a real, fresh reload whenever that
+// happens, so the login check above always runs for real.
+window.addEventListener('pageshow',(e)=>{
+  if(e.persisted)window.location.reload();
+});
+
+await ensureAdminAuth();
+checkRealElapsedTime();
+
+let _businesses=[];
+let _currentTab='active';
+
+// Load
+onSnapshot(collection(db,'businesses'),snap=>{
+  _businesses=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  renderStats();
+  renderBusinesses();
+},err=>{
+  console.error(err);
+  $('businessList').innerHTML='<p style="color:var(--red,#c0392b);text-align:center;padding:20px">לא ניתן לטעון את רשימת העסקים (אין הרשאה). יש לצאת ולהתחבר כמנהל מערכת.</p>';
+});
+
+
+function renderStats(){
+  const today=new Date().toISOString().slice(0,10);
+  const active=_businesses.filter(b=>b.active!==false&&!b.archived);
+  const inactive=_businesses.filter(b=>b.active===false&&!b.archived);
+  $('totalB').textContent=_businesses.length;
+  $('activeB').textContent=active.length;
+  $('inactiveB').textContent=inactive.length;
+  $('todayB').textContent=_businesses.filter(b=>b.createdDate===today).length;
+}
+
+function renderBusinesses(){
+  const q=$('searchInput').value.toLowerCase();
+  let filtered=_businesses.filter(b=>{
+    if(q&&!b.name?.toLowerCase().includes(q)&&!b.email?.toLowerCase().includes(q))return false;
+    if(_currentTab==='active')return b.active!==false&&!b.archived;
+    if(_currentTab==='inactive')return b.active===false&&!b.archived;
+    if(_currentTab==='archived')return b.archived===true;
+    return true;
+  });
+  if(!filtered.length){$('businessList').innerHTML='<p style="color:var(--text2);text-align:center;padding:20px">אין תוצאות</p>';return;}
+  $('businessList').innerHTML='<table><thead><tr><th>שם עסק</th><th>אימייל</th><th>הצטרף</th><th>סטטוס</th><th>פעולות</th></tr></thead><tbody>'+
+  filtered.map(b=>`<tr>
+    <td><strong>${esc(b.name)||'—'}</strong></td>
+    <td style="direction:ltr;text-align:right;font-size:12px">${esc(b.email)||'—'}</td>
+    <td style="font-size:12px;color:var(--text2)">${esc(b.createdDate)||'—'}</td>
+    <td>${b.archived?'<span class="badge-archived">ארכיון</span>':b.active!==false?'<span class="badge-active">פעיל</span>':'<span class="badge-inactive">מושבת</span>'}</td>
+    <td><div class="actions">
+      <button class="btn-sm btn-blue view-btn" data-id="${esc(b.id)}">👁️ פרטים</button>
+      <button class="btn-sm btn-purple viewapp-btn" data-id="${esc(b.id)}">🔍 צפייה במערכת</button>
+      <button class="btn-sm btn-orange reset-btn" data-id="${esc(b.id)}" data-email="${esc(b.email)}">🔑 איפוס סיסמה</button>
+      ${!b.archived?`<button class="btn-sm ${b.active!==false?'btn-red':'btn-green'} toggle-btn" data-id="${esc(b.id)}" data-active="${b.active!==false}">${b.active!==false?'השבת':'הפעל'}</button>`:''}
+      ${!b.archived?`<button class="btn-sm btn-gray archive-btn" data-id="${esc(b.id)}">📦 ארכיון</button>`:''}
+      ${b.archived?`<button class="btn-sm btn-green restore-btn" data-id="${esc(b.id)}">♻️ שחזר</button>`:''}
+      ${b.archived?`<button class="btn-sm btn-red delete-btn" data-id="${esc(b.id)}" data-name="${esc(b.name)}">🗑️ מחק</button>`:''}
+    </div></td>
+  </tr>`).join('')+'</tbody></table>';
+}
+
+// TABS
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    _currentTab=tab.dataset.tab;
+    renderBusinesses();
+  });
+});
+
+$('searchInput').addEventListener('input',renderBusinesses);
+
+// EVENTS
+document.addEventListener('click',async e=>{
+  // View details
+  const viewBtn=e.target.closest('.view-btn');
+  if(viewBtn){
+    const b=_businesses.find(x=>x.id===viewBtn.dataset.id);
+    if(!b)return;
+    // Count employees and shifts
+    let empCount=0,shiftCount=0;
+    try{
+      const empSnap=await getDocs(collection(db,'businesses/'+b.id+'/employees'));
+      empCount=empSnap.size;
+      const shiftSnap=await getDocs(collection(db,'businesses/'+b.id+'/shifts'));
+      shiftCount=shiftSnap.size;
+    }catch(e){}
+    $('detailsContent').innerHTML=`
+      <div class="detail-row"><span class="detail-label">שם עסק</span><span>${esc(b.name)||'—'}</span></div>
+      <div class="detail-row"><span class="detail-label">אימייל</span><span style="direction:ltr">${esc(b.email)||'—'}</span></div>
+      <div class="detail-row"><span class="detail-label">טלפון</span><span style="direction:ltr">${esc(b.phone)||'—'}</span></div>
+      <div class="detail-row"><span class="detail-label">תאריך הצטרפות</span><span>${esc(b.createdDate)||'—'}</span></div>
+      <div class="detail-row"><span class="detail-label">סטטוס</span><span>${b.archived?'ארכיון':b.active!==false?'פעיל':'מושבת'}</span></div>
+      <div class="detail-row"><span class="detail-label">מספר עובדים</span><span style="font-weight:700;color:var(--accent)">${empCount}</span></div>
+      <div class="detail-row"><span class="detail-label">מספר משמרות</span><span style="font-weight:700;color:var(--accent)">${shiftCount}</span></div>
+      <div class="detail-row"><span class="detail-label">ID</span><span style="font-size:11px;color:var(--text2)">${esc(b.id)}</span></div>`;
+    $('detailsModal').classList.add('open');
+  }
+
+  // View live app (read-only)
+  const viewAppBtn=e.target.closest('.viewapp-btn');
+  if(viewAppBtn){
+    window.open('app.html?adminView='+encodeURIComponent(viewAppBtn.dataset.id),'_blank');
+  }
+
+  // Reset password
+  const resetBtn=e.target.closest('.reset-btn');
+  if(resetBtn){
+    const email=resetBtn.dataset.email;
+    if(!email){alert('אין אימייל לעסק זה');return;}
+    $('confirmTitle').textContent='🔑 איפוס סיסמה';
+    $('confirmMsg').textContent='לשלוח מייל איפוס סיסמה ל: '+email+'?';
+    $('confirmOkBtn').textContent='שלח מייל';
+    $('confirmOkBtn').className='btn-sm btn-orange';
+    $('confirmOkBtn').onclick=async()=>{
+      try{
+        await sendPasswordResetEmail(auth,email);
+        $('confirmModal').classList.remove('open');
+        alert('✅ מייל נשלח!');
+      }catch(err){alert('שגיאה: '+err.message);}
+    };
+    $('confirmModal').classList.add('open');
+  }
+
+  // Toggle active
+  const toggleBtn=e.target.closest('.toggle-btn');
+  if(toggleBtn){
+    const id=toggleBtn.dataset.id;
+    const isActive=toggleBtn.dataset.active==='true';
+    const b=_businesses.find(x=>x.id===id);
+    $('confirmTitle').textContent=isActive?'השבתת עסק':'הפעלת עסק';
+    $('confirmMsg').textContent=(isActive?'להשבית':'להפעיל')+' את '+b?.name+'?';
+    $('confirmOkBtn').textContent=isActive?'השבת':'הפעל';
+    $('confirmOkBtn').className='btn-sm '+(isActive?'btn-red':'btn-green');
+    $('confirmOkBtn').onclick=async()=>{
+      try{
+        await updateDoc(doc(db,'businesses',id),{active:!isActive});
+      }catch(err){console.error(err);alert('הפעולה נכשלה: '+(err&&err.code||'')+' '+(err&&err.message||err));return;}
+      $('confirmModal').classList.remove('open');
+    };
+    $('confirmModal').classList.add('open');
+  }
+
+  // Archive
+  const archiveBtn=e.target.closest('.archive-btn');
+  if(archiveBtn){
+    const id=archiveBtn.dataset.id;
+    const b=_businesses.find(x=>x.id===id);
+    $('confirmTitle').textContent='📦 העברה לארכיון';
+    $('confirmMsg').textContent='להעביר את '+b?.name+' לארכיון? העסק לא יוכל להיכנס למערכת.';
+    $('confirmOkBtn').textContent='העבר לארכיון';
+    $('confirmOkBtn').className='btn-sm btn-gray';
+    $('confirmOkBtn').onclick=async()=>{
+      try{
+        await updateDoc(doc(db,'businesses',id),{archived:true,active:false,archivedDate:new Date().toISOString().slice(0,10)});
+      }catch(err){console.error(err);alert('הפעולה נכשלה: '+(err&&err.code||'')+' '+(err&&err.message||err));return;}
+      $('confirmModal').classList.remove('open');
+    };
+    $('confirmModal').classList.add('open');
+  }
+
+  // Delete permanently
+  const deleteBtn=e.target.closest('.delete-btn');
+  if(deleteBtn){
+    const id=deleteBtn.dataset.id;
+    const name=deleteBtn.dataset.name;
+    $('confirmTitle').textContent='🗑️ מחיקה סופית';
+    $('confirmMsg').textContent='למחוק לצמיתות את '+name+'? פעולה זו אינה ניתנת לביטול!';
+    $('confirmOkBtn').textContent='מחק לצמיתות';
+    $('confirmOkBtn').className='btn-sm btn-red';
+    $('confirmOkBtn').onclick=async()=>{
+      try{
+        // Delete from Firestore
+        await deleteDoc(doc(db,'businesses',id));
+        // Delete all business sub-collections
+        const cols=['employees','shifts','approvals','availability','clockins','confirmed','deletedEmployees','settings'];
+        for(const col of cols){
+          const snap=await getDocs(collection(db,'businesses/'+id+'/'+col));
+          for(const d of snap.docs) await deleteDoc(d.ref);
+        }
+        // Also delete the actual login account (email+password) - without
+        // this, the email stays "taken" forever even though the business
+        // data is gone, and nobody could ever re-register with it.
+        try{
+          const deleteAuth=httpsCallable(functions,'deleteBusinessAuth');
+          await deleteAuth({businessId:id});
+        }catch(authErr){
+          console.error('Failed to delete auth account:',authErr);
+          alert('הנתונים נמחקו, אך הייתה שגיאה במחיקת חשבון ההתחברות. ייתכן שהאימייל עדיין יהיה תפוס.');
+        }
+        // Delete from Authentication using Firebase REST API
+        try{
+          const apiKey='AIzaSyAVZYCXAfE7vQyIpUCTtbWGr6SY_iPZ2ds';
+          // Sign in as admin to get token - not possible from client
+          // Mark as deleted instead
+          console.log('User deleted from Firestore. Delete from Auth manually if needed.');
+        }catch(e){}
+        $('confirmModal').classList.remove('open');
+        alert('✅ עסק נמחק לצמיתות!');
+      }catch(err){alert('שגיאה: '+err.message);}
+    };
+    $('confirmModal').classList.add('open');
+  }
+
+  // Restore
+  const restoreBtn=e.target.closest('.restore-btn');
+  if(restoreBtn){
+    const id=restoreBtn.dataset.id;
+    const b=_businesses.find(x=>x.id===id);
+    $('confirmTitle').textContent='♻️ שחזור עסק';
+    $('confirmMsg').textContent='לשחזר את '+b?.name+' מהארכיון?';
+    $('confirmOkBtn').textContent='שחזר';
+    $('confirmOkBtn').className='btn-sm btn-green';
+    $('confirmOkBtn').onclick=async()=>{
+      try{
+        await updateDoc(doc(db,'businesses',id),{archived:false,active:true,archivedDate:null});
+      }catch(err){console.error(err);alert('הפעולה נכשלה: '+(err&&err.code||'')+' '+(err&&err.message||err));return;}
+      $('confirmModal').classList.remove('open');
+    };
+    $('confirmModal').classList.add('open');
+  }
+});
+
+$('logoutBtn').addEventListener('click',async()=>{
+  if(_idleTimer)clearTimeout(_idleTimer);
+  localStorage.removeItem(ADMIN_LAST_ACTIVITY_KEY);
+  localStorage.setItem(ADMIN_SIGNED_OUT_KEY,'1');
+  // IMPORTANT: wait for signOut to actually finish before navigating away.
+  // On mobile especially, navigating immediately (fire-and-forget) could
+  // tear down the page mid-operation before the session was fully cleared
+  // from storage, leaving the old session still valid.
+  try{await signOut(auth);}catch(e){}
+  window.location.href='login.html';
+});
+</script>
+</body>
+</html>
