@@ -345,7 +345,9 @@ document.addEventListener('click',async e=>{
     $('confirmOkBtn').textContent=isActive?'השבת':'הפעל';
     $('confirmOkBtn').className='btn-sm '+(isActive?'btn-red':'btn-green');
     $('confirmOkBtn').onclick=async()=>{
-      await updateDoc(doc(db,'businesses',id),{active:!isActive});
+      try{
+        await updateDoc(doc(db,'businesses',id),{active:!isActive});
+      }catch(err){console.error(err);alert('הפעולה נכשלה: '+(err&&err.code||'')+' '+(err&&err.message||err));return;}
       $('confirmModal').classList.remove('open');
     };
     $('confirmModal').classList.add('open');
@@ -361,7 +363,9 @@ document.addEventListener('click',async e=>{
     $('confirmOkBtn').textContent='העבר לארכיון';
     $('confirmOkBtn').className='btn-sm btn-gray';
     $('confirmOkBtn').onclick=async()=>{
-      await updateDoc(doc(db,'businesses',id),{archived:true,active:false,archivedDate:new Date().toISOString().slice(0,10)});
+      try{
+        await updateDoc(doc(db,'businesses',id),{archived:true,active:false,archivedDate:new Date().toISOString().slice(0,10)});
+      }catch(err){console.error(err);alert('הפעולה נכשלה: '+(err&&err.code||'')+' '+(err&&err.message||err));return;}
       $('confirmModal').classList.remove('open');
     };
     $('confirmModal').classList.add('open');
@@ -420,7 +424,9 @@ document.addEventListener('click',async e=>{
     $('confirmOkBtn').textContent='שחזר';
     $('confirmOkBtn').className='btn-sm btn-green';
     $('confirmOkBtn').onclick=async()=>{
-      await updateDoc(doc(db,'businesses',id),{archived:false,active:true,archivedDate:null});
+      try{
+        await updateDoc(doc(db,'businesses',id),{archived:false,active:true,archivedDate:null});
+      }catch(err){console.error(err);alert('הפעולה נכשלה: '+(err&&err.code||'')+' '+(err&&err.message||err));return;}
       $('confirmModal').classList.remove('open');
     };
     $('confirmModal').classList.add('open');
