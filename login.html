@@ -211,6 +211,10 @@ body{font-family:"Heebo",sans-serif;background:linear-gradient(135deg,#f5f0e8,#e
       <div class="fg"><label>טלפון</label><input type="tel" id="regPhone" placeholder="050-1234567"/></div>
       <div class="fg"><label>סיסמה</label><input type="password" id="regPass" placeholder="לפחות 6 תווים"/></div>
       <div class="fg"><label>אימות סיסמה</label><input type="password" id="regPass2" placeholder="הזן שוב"/></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:10px 0;cursor:pointer">
+        <input type="checkbox" id="regConsent" style="margin-top:3px;flex-shrink:0"/>
+        <span>קראתי ואני מסכים/ה ל<a href="terms.html" target="_blank" style="text-decoration:underline">תנאי השימוש ומדיניות הפרטיות</a></span>
+      </label>
       <div class="err" id="registerErr"></div>
       <button class="btn" id="registerBtn">צור חשבון חינמי</button>
     </div>
@@ -351,6 +355,7 @@ $('registerBtn').addEventListener('click',async()=>{
   if(!phone||phoneDigits.length<9){$('registerErr').textContent='נא להזין מספר טלפון תקין';return;}
   if(pass.length<6){$('registerErr').textContent='סיסמה חייבת להכיל לפחות 6 תווים';return;}
   if(pass!==pass2){$('registerErr').textContent='הסיסמאות לא תואמות';return;}
+  if(!$('regConsent').checked){$('registerErr').textContent='יש לאשר את תנאי השימוש ומדיניות הפרטיות';return;}
   showLoading(true);
   try{
     await _authReady;
@@ -365,7 +370,7 @@ $('registerBtn').addEventListener('click',async()=>{
       $('registerErr').textContent='שגיאה זמנית ביצירת קוד עסק, נסי שוב';
       showLoading(false);return;
     }
-    const businessData={name:business,email,phone,uid,businessCode:bCode,createdAt:Date.now(),createdDate:new Date().toISOString().slice(0,10),active:true};
+    const businessData={name:business,email,phone,uid,businessCode:bCode,createdAt:Date.now(),createdDate:new Date().toISOString().slice(0,10),active:true,termsAcceptedAt:new Date().toISOString(),termsVersion:'2026-12-03'};
     await setDoc(doc(db,'businesses',uid),businessData);
     localStorage.setItem('mishmarot_uid',uid);
     localStorage.setItem('mishmarot_business',JSON.stringify(businessData));
