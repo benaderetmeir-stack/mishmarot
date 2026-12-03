@@ -354,21 +354,17 @@ $('registerBtn').addEventListener('click',async()=>{
   showLoading(true);
   try{
     await _authReady;
-    // Generate a business code that is guaranteed unique (checked against existing businesses)
+    const cred=await createUserWithEmailAndPassword(auth,email,pass);
+    const uid=cred.user.uid;
     let bCode;
-    let attempts=0;
-    while(attempts<20){
-      const candidate=String(Math.floor(1000+Math.random()*9000));
-      const existing=await getDocs(query(collection(db,'businesses'),where('businessCode','==',candidate)));
-      if(existing.empty){bCode=candidate;break;}
-      attempts++;
-    }
-    if(!bCode){
+    try{
+      const gen=httpsCallable(functions,'generateBusinessCode');
+      bCode=(await gen({})).data.businessCode;
+    }catch(genErr){
+      try{await cred.user.delete();}catch(delErr){}
       $('registerErr').textContent='שגיאה זמנית ביצירת קוד עסק, נסי שוב';
       showLoading(false);return;
     }
-    const cred=await createUserWithEmailAndPassword(auth,email,pass);
-    const uid=cred.user.uid;
     const businessData={name:business,email,phone,uid,businessCode:bCode,createdAt:Date.now(),createdDate:new Date().toISOString().slice(0,10),active:true};
     await setDoc(doc(db,'businesses',uid),businessData);
     localStorage.setItem('mishmarot_uid',uid);
