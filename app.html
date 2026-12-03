@@ -355,6 +355,8 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(139,105,20,0.03
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="bs bb" id="showQrBtn">📱 QR כניסה/יציאה</button>
       <button class="bs bd" id="resetSystemBtn">🗑️ איפוס מערכת</button>
+      <button class="bs bb" id="exportDataBtn">⬇️ הורד את כל הנתונים</button>
+      <button class="bs bd" id="deleteAcctBtn">❌ מחק את החשבון שלי</button>
     </div>
   </div>
 </div>
@@ -690,12 +692,30 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(139,105,20,0.03
 </div>
 </div>
 
+<div class="modal-overlay" id="deleteAcctModal">
+<div class="modal" style="width:440px">
+  <h3 style="color:var(--red)">⚠️ מחיקת החשבון</h3>
+  <p style="color:var(--text2);font-size:13px;margin-bottom:8px">הפעולה תמחק לצמיתות את העסק, כל העובדים, המשמרות, השעות והנתונים, ואת ההתחברות שלך. אי אפשר לשחזר.</p>
+  <p style="color:var(--text2);font-size:13px;margin-bottom:8px">גיבויים אוטומטיים שנוצרו לפני המחיקה לא נמחקים מיד (ראו מדיניות הפרטיות).</p>
+  <p style="font-size:13px;margin-bottom:12px"><strong>מומלץ להוריד את כל הנתונים לפני המחיקה:</strong></p>
+  <button class="bs bb" id="exportData2Btn" style="margin-bottom:12px">⬇️ הורד את כל הנתונים</button>
+  <div class="fg"><label>סיסמה</label><input type="password" id="delAcctPass" autocomplete="current-password"/></div>
+  <div class="fg"><label>לאישור הקלד: <strong>מחק</strong></label><input id="delAcctConfirm" placeholder='הקלד "מחק"' style="direction:rtl;text-align:right"/></div>
+  <div class="err" id="delAcctErr" style="color:var(--red);font-size:13px;min-height:16px"></div>
+  <div class="modal-footer">
+    <button class="bs bg2" id="cancelDelAcctBtn">ביטול</button>
+    <button class="bs bd" id="confirmDelAcctBtn">מחק את החשבון לצמיתות</button>
+  </div>
+</div>
+</div>
+
 <div class="toast" id="toast"></div>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import{initializeAppCheck,ReCaptchaEnterpriseProvider}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check.js";
 import{getFirestore,collection,doc,getDoc,setDoc,deleteDoc,onSnapshot,getDocs}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import{getAuth,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import{getAuth,signOut,onAuthStateChanged,EmailAuthProvider,reauthenticateWithCredential}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import{getFunctions,httpsCallable}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 const FC={apiKey:"AIzaSyAVZYCXAfE7vQyIpUCTtbWGr6SY_iPZ2ds",authDomain:"mishmarot-2506e.firebaseapp.com",projectId:"mishmarot-2506e",storageBucket:"mishmarot-2506e.firebasestorage.app",messagingSenderId:"386147385377",appId:"1:386147385377:web:6d1c876b94077888e16360"};
 const _fbApp=initializeApp(FC);
 initializeAppCheck(_fbApp,{provider:new ReCaptchaEnterpriseProvider('6LdbFEotAAAAAEMnJrsryKE9WpytV8RAIZ2DnyjP'),isTokenAutoRefreshEnabled:true});
@@ -1337,6 +1357,8 @@ document.addEventListener('click',async function(e){
     toast('🔴 יציאה נרשמה!');
   }
   if(e.target.id==='resetSystemBtn')openModal('resetModal');
+  if(e.target.id==='exportDataBtn'||e.target.id==='exportData2Btn')exportAllData();
+  if(e.target.id==='deleteAcctBtn'){$('delAcctPass').value='';$('delAcctConfirm').value='';$('delAcctErr').textContent='';openModal('deleteAcctModal');}
   if(e.target.id==='showQrBtn')showQrModal();
 });
 
@@ -2163,6 +2185,70 @@ window.printReport=function printReport(){
 // ===== RESET =====
 async function resetSystem(){if(_readOnlyAdminView){toast('🔍 מצב צפייה בלבד - פעולה חסומה','error');return;}const cols=['employees','employeesPrivate','shifts','approvals','availability','clockins','confirmed','deletedEmployees','absences','settings'];for(const c of cols){const snap=await getDocs(bc(c));for(const d of snap.docs)await deleteDoc(bd(c,d.id));}}
 $('cancelResetBtn').addEventListener('click',()=>closeModal('resetModal'));
+$('cancelDelAcctBtn').addEventListener('click',()=>closeModal('deleteAcctModal'));
+
+// ===== Export all business data (manager) =====
+function dl(name,text,mime){
+  const b=new Blob([text],{type:mime});const a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+}
+function toCSV(rows){
+  const keys=[];rows.forEach(r=>Object.keys(r).forEach(k=>{if(!keys.includes(k))keys.push(k);}));
+  const q=v=>{if(v===undefined||v===null)return'';if(typeof v==='object')v=JSON.stringify(v);v=String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+  return '\uFEFF'+[keys.map(q).join(',')].concat(rows.map(r=>keys.map(k=>q(r[k])).join(','))).join('\r\n');
+}
+async function exportAllData(){
+  if(_readOnlyAdminView||!_businessId)return;
+  toast('מכין קבצים להורדה...');
+  try{
+    const cols=['employees','employeesPrivate','shifts','approvals','availability','clockins','confirmed','absences','deletedEmployees','settings'];
+    const out={exportedAt:new Date().toISOString(),business:{name:_businessData.name||'',email:_businessData.email||'',phone:_businessData.phone||'',businessCode:_businessData.businessCode||''}};
+    for(const c of cols){
+      const snap=await getDocs(bc(c));
+      out[c]=snap.docs.filter(d=>!(c==='settings'&&d.id==='admin')).map(d=>Object.assign({_id:d.id},d.data()));
+    }
+    const day=new Date().toISOString().slice(0,10);
+    dl('mishmarot-data-'+day+'.json',JSON.stringify(out,null,2),'application/json');
+    const priv={};out.employeesPrivate.forEach(r=>{priv[r._id]=r;});
+    const emps=out.employees.map(e=>Object.assign({},e,priv[e._id]||{}));
+    setTimeout(()=>dl('mishmarot-employees-'+day+'.csv',toCSV(emps),'text/csv;charset=utf-8'),600);
+    setTimeout(()=>dl('mishmarot-clockins-'+day+'.csv',toCSV(out.clockins),'text/csv;charset=utf-8'),1200);
+    setTimeout(()=>dl('mishmarot-shifts-'+day+'.csv',toCSV(out.shifts),'text/csv;charset=utf-8'),1800);
+    toast('✅ הקבצים הורדו (JSON + 3 קבצי CSV)');
+  }catch(err){
+    console.warn('export failed',err&&err.code);
+    toast('❌ ההורדה נכשלה, נסי שוב','error');
+  }
+}
+
+// ===== Self-service account deletion (manager) =====
+$('confirmDelAcctBtn').addEventListener('click',async()=>{
+  const er=$('delAcctErr');er.textContent='';
+  if(_readOnlyAdminView)return;
+  const u=auth.currentUser;
+  if(!u||!u.email){er.textContent='יש להתחבר מחדש ולנסות שוב';return;}
+  if($('delAcctConfirm').value.trim()!=='מחק'){er.textContent='יש להקליד את המילה "מחק"';return;}
+  const pw=$('delAcctPass').value;
+  if(!pw){er.textContent='נא להזין סיסמה';return;}
+  const btn=$('confirmDelAcctBtn');btn.disabled=true;
+  try{
+    await reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,pw));
+  }catch(err){
+    btn.disabled=false;er.textContent='הסיסמה שגויה';return;
+  }
+  try{
+    await httpsCallable(getFunctions(_fbApp,'us-central1'),'deleteMyBusiness')();
+  }catch(err){
+    btn.disabled=false;
+    er.textContent=(err&&err.message&&err.code!=='functions/internal')?err.message:'המחיקה לא הושלמה. נסי שוב, ואם זה חוזר - פני לתמיכה';
+    return;
+  }
+  try{localStorage.clear();}catch(e){}
+  try{await signOut(auth);}catch(e){}
+  alert('החשבון נמחק. תודה שהשתמשת במשמרות.');
+  window.location.href='login.html';
+});
 $('confirmResetBtn').addEventListener('click',async()=>{
   if($('resetConfirmInput').value.trim()!=='אפס'){toast('נא להקליד "אפס" לאישור','error');return;}
   $('confirmResetBtn').textContent='מוחק...';$('confirmResetBtn').disabled=true;
@@ -2203,7 +2289,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   const _savedCu=localStorage.getItem('cu');
   setTimeout(()=>{
     $('loadingOverlay').style.display='none';
-    if(!CU&&!_businessId&&!_savedCu) $('loginScreen').classList.add('active');
+    // The old built-in login screen (admin/1234) is retired: real sign-in is login.html.
+    if(!CU&&!_businessId){window.location.href='login.html';return;}
     // If session saved but not yet restored, wait more
     else if(!CU&&_savedCu){
       const _waitLogin=setInterval(()=>{
@@ -2211,7 +2298,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         else if(_emps.length>0){
           clearInterval(_waitLogin);
           localStorage.removeItem('cu');
-          $('loginScreen').classList.add('active');
+          window.location.href='login.html';
         }
       },300);
     }
