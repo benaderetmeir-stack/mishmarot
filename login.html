@@ -411,7 +411,7 @@ $('employeeBtn').addEventListener('click',async()=>{
   }catch(err){
     showLoading(false);
     const msg=(err.details&&err.details.message)||err.message||'';
-    if(msg.includes('קוד עסק')||msg.includes('קוד אישי')||msg.includes('לא פעיל')){
+    if(msg.includes('קוד עסק')||msg.includes('קוד אישי')||msg.includes('לא פעיל')||msg.includes('ניסיונות')){
       $('employeeErr').textContent=msg;
     }else{
       $('employeeErr').textContent='שגיאה: '+msg;
