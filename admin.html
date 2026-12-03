@@ -104,6 +104,7 @@ td{padding:10px;font-size:13px;border-bottom:1px solid var(--border);vertical-al
 </div>
 
 <script type="module">
+const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import{initializeAppCheck,ReCaptchaEnterpriseProvider}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check.js";
 import{getAuth,sendPasswordResetEmail,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -253,18 +254,18 @@ function renderBusinesses(){
   if(!filtered.length){$('businessList').innerHTML='<p style="color:var(--text2);text-align:center;padding:20px">אין תוצאות</p>';return;}
   $('businessList').innerHTML='<table><thead><tr><th>שם עסק</th><th>אימייל</th><th>הצטרף</th><th>סטטוס</th><th>פעולות</th></tr></thead><tbody>'+
   filtered.map(b=>`<tr>
-    <td><strong>${b.name||'—'}</strong></td>
-    <td style="direction:ltr;text-align:right;font-size:12px">${b.email||'—'}</td>
-    <td style="font-size:12px;color:var(--text2)">${b.createdDate||'—'}</td>
+    <td><strong>${esc(b.name)||'—'}</strong></td>
+    <td style="direction:ltr;text-align:right;font-size:12px">${esc(b.email)||'—'}</td>
+    <td style="font-size:12px;color:var(--text2)">${esc(b.createdDate)||'—'}</td>
     <td>${b.archived?'<span class="badge-archived">ארכיון</span>':b.active!==false?'<span class="badge-active">פעיל</span>':'<span class="badge-inactive">מושבת</span>'}</td>
     <td><div class="actions">
-      <button class="btn-sm btn-blue view-btn" data-id="${b.id}">👁️ פרטים</button>
-      <button class="btn-sm btn-purple viewapp-btn" data-id="${b.id}">🔍 צפייה במערכת</button>
-      <button class="btn-sm btn-orange reset-btn" data-id="${b.id}" data-email="${b.email||''}">🔑 איפוס סיסמה</button>
-      ${!b.archived?`<button class="btn-sm ${b.active!==false?'btn-red':'btn-green'} toggle-btn" data-id="${b.id}" data-active="${b.active!==false}">${b.active!==false?'השבת':'הפעל'}</button>`:''}
-      ${!b.archived?`<button class="btn-sm btn-gray archive-btn" data-id="${b.id}">📦 ארכיון</button>`:''}
-      ${b.archived?`<button class="btn-sm btn-green restore-btn" data-id="${b.id}">♻️ שחזר</button>`:''}
-      ${b.archived?`<button class="btn-sm btn-red delete-btn" data-id="${b.id}" data-name="${b.name||''}">🗑️ מחק</button>`:''}
+      <button class="btn-sm btn-blue view-btn" data-id="${esc(b.id)}">👁️ פרטים</button>
+      <button class="btn-sm btn-purple viewapp-btn" data-id="${esc(b.id)}">🔍 צפייה במערכת</button>
+      <button class="btn-sm btn-orange reset-btn" data-id="${esc(b.id)}" data-email="${esc(b.email)}">🔑 איפוס סיסמה</button>
+      ${!b.archived?`<button class="btn-sm ${b.active!==false?'btn-red':'btn-green'} toggle-btn" data-id="${esc(b.id)}" data-active="${b.active!==false}">${b.active!==false?'השבת':'הפעל'}</button>`:''}
+      ${!b.archived?`<button class="btn-sm btn-gray archive-btn" data-id="${esc(b.id)}">📦 ארכיון</button>`:''}
+      ${b.archived?`<button class="btn-sm btn-green restore-btn" data-id="${esc(b.id)}">♻️ שחזר</button>`:''}
+      ${b.archived?`<button class="btn-sm btn-red delete-btn" data-id="${esc(b.id)}" data-name="${esc(b.name)}">🗑️ מחק</button>`:''}
     </div></td>
   </tr>`).join('')+'</tbody></table>';
 }
@@ -297,14 +298,14 @@ document.addEventListener('click',async e=>{
       shiftCount=shiftSnap.size;
     }catch(e){}
     $('detailsContent').innerHTML=`
-      <div class="detail-row"><span class="detail-label">שם עסק</span><span>${b.name||'—'}</span></div>
-      <div class="detail-row"><span class="detail-label">אימייל</span><span style="direction:ltr">${b.email||'—'}</span></div>
-      <div class="detail-row"><span class="detail-label">טלפון</span><span style="direction:ltr">${b.phone||'—'}</span></div>
-      <div class="detail-row"><span class="detail-label">תאריך הצטרפות</span><span>${b.createdDate||'—'}</span></div>
+      <div class="detail-row"><span class="detail-label">שם עסק</span><span>${esc(b.name)||'—'}</span></div>
+      <div class="detail-row"><span class="detail-label">אימייל</span><span style="direction:ltr">${esc(b.email)||'—'}</span></div>
+      <div class="detail-row"><span class="detail-label">טלפון</span><span style="direction:ltr">${esc(b.phone)||'—'}</span></div>
+      <div class="detail-row"><span class="detail-label">תאריך הצטרפות</span><span>${esc(b.createdDate)||'—'}</span></div>
       <div class="detail-row"><span class="detail-label">סטטוס</span><span>${b.archived?'ארכיון':b.active!==false?'פעיל':'מושבת'}</span></div>
       <div class="detail-row"><span class="detail-label">מספר עובדים</span><span style="font-weight:700;color:var(--accent)">${empCount}</span></div>
       <div class="detail-row"><span class="detail-label">מספר משמרות</span><span style="font-weight:700;color:var(--accent)">${shiftCount}</span></div>
-      <div class="detail-row"><span class="detail-label">ID</span><span style="font-size:11px;color:var(--text2)">${b.id}</span></div>`;
+      <div class="detail-row"><span class="detail-label">ID</span><span style="font-size:11px;color:var(--text2)">${esc(b.id)}</span></div>`;
     $('detailsModal').classList.add('open');
   }
 
