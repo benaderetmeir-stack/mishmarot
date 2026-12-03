@@ -726,6 +726,18 @@ let _pendDelShift=null,_pendOQ=null,_pendingArchiveEmpId=null,_pendingPermDelEmp
 let stopwatchTimers={},_qrCode=null,_html5QrScanner=null,_scanPending=null;
 let _prevNeeds={};
 const $=id=>document.getElementById(id);
+// Sensitive employee fields live in a separate manager-only document
+// (employeesPrivate/<id>); the public employees/<id> doc holds only what
+// every employee's app needs (name, role, flags).
+const PRIV_FIELDS=['code','phone','tz','birth','hourlyRate'];
+let _empPub=[],_empPriv={};
+function mergeEmps(){_emps=_empPub.map(e=>({...e,...(_empPriv[e.id]||{})}));}
+async function saveEmp(id,obj){
+  const pub={},priv={};
+  Object.keys(obj).forEach(k=>{if(k==='id')return;(PRIV_FIELDS.includes(k)?priv:pub)[k]=obj[k];});
+  await fbSet('employees',id,pub);
+  await fbSet('employeesPrivate',id,priv);
+}
 const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 async function fbSet(c,id,d){if(_readOnlyAdminView){toast('🔍 מצב צפייה בלבד - לא ניתן לשמור שינויים','error');throw new Error('מצב צפייה בלבד - השינוי לא נשמר');}await setDoc(bd(c,id),d);}
 async function fbDel(c,id){if(_readOnlyAdminView){toast('🔍 מצב צפייה בלבד - לא ניתן למחוק','error');throw new Error('מצב צפייה בלבד - הפעולה לא בוצעה');}await deleteDoc(bd(c,id));}
@@ -753,7 +765,7 @@ async function loadCustomRoles(){
 
 function startListeners(){
   onSnapshot(bc('employees'),s=>{
-    _emps=s.docs.map(d=>({id:d.id,...d.data()}));
+    _empPub=s.docs.map(d=>({id:d.id,...d.data()}));mergeEmps();
     // Restore session on first load
     if(!CU){
       const saved=localStorage.getItem('cu');
@@ -775,7 +787,8 @@ function startListeners(){
   onSnapshot(bc('availability'),s=>{_av={};s.docs.forEach(d=>{_av[d.id]=d.data();});if(CU?.type==='employee')renderMyShifts();if(CU?.type==='manager')renderDashboard();});
   onSnapshot(bc('approvals'),s=>{_ap={};s.docs.forEach(d=>{_ap[d.id]=d.data();});if(CU?.type==='employee')renderMyShifts();if(CU?.type==='manager')renderDashboard();});
   onSnapshot(bc('confirmed'),s=>{_cf={};s.docs.forEach(d=>{_cf[d.id]=d.data();});});
-  onSnapshot(bc('absences'),s=>{_absences=s.docs.map(d=>({id:d.id,...d.data()}));if(CU?.type==='manager'&&$('empProfileModal')&&$('empProfileModal').classList.contains('open')){const eid=$('profileEmpId').value;if(eid)renderAbsenceList(eid);}});
+  if(CU?.type==='manager')onSnapshot(bc('employeesPrivate'),s=>{_empPriv={};s.docs.forEach(d=>{_empPriv[d.id]=d.data();});mergeEmps();renderEmployees();renderDashboard();populateRepEmpSelect();},err=>console.error('employeesPrivate',err));
+  if(CU?.type==='manager')onSnapshot(bc('absences'),s=>{_absences=s.docs.map(d=>({id:d.id,...d.data()}));if(CU?.type==='manager'&&$('empProfileModal')&&$('empProfileModal').classList.contains('open')){const eid=$('profileEmpId').value;if(eid)renderAbsenceList(eid);}});
 let _autoCloseChecked=false;
 async function autoCloseStaleClockins(){
   if(_autoCloseChecked)return;
@@ -1044,7 +1057,7 @@ async function addEmployee(){
   const phone=$('newPhone').value.trim(),tz=$('newTZ').value.trim(),birth=$('newBirth').value;
   if(!name||!phone){toast('נא למלא שם וטלפון','error');return;}
   const code=genCode(),id=genId();
-  await fbSet('employees',id,{name,role,senior,phone,tz,birth,code,archived:false,active:true});
+  await saveEmp(id,{name,role,senior,phone,tz,birth,code,archived:false,active:true});
   ['newName','newPhone','newTZ','newBirth'].forEach(i=>$(i).value='');
   toast('✅ עובד נוסף! קוד: '+code);
   const _siteLink=window.location.href.replace('app.html','login.html').split('?')[0];
@@ -1072,14 +1085,14 @@ $('archiveEmpBtn').addEventListener('click',()=>{_pendingArchiveEmpId=$('profile
 $('cancelArchiveEmpBtn').addEventListener('click',()=>closeModal('confirmArchiveEmpModal'));
 $('confirmArchiveEmpBtn').addEventListener('click',async()=>{
   const emp=_emps.find(e=>e.id===_pendingArchiveEmpId);if(!emp)return;
-  await fbSet('employees',emp.id,{...emp,archived:true,active:false});
+  await saveEmp(emp.id,{...emp,archived:true,active:false});
   closeModal('confirmArchiveEmpModal');closeModal('empProfileModal');toast('📦 עובד הועבר לישנים');setTimeout(()=>{reloadSchedules();},800);
 });
 $('cancelPermDeleteEmpBtn').addEventListener('click',()=>closeModal('confirmPermDeleteEmpModal'));
 $('confirmPermDeleteEmpBtn').addEventListener('click',async()=>{
   const emp=_emps.find(e=>e.id===_pendingPermDelEmpId);
   if(emp){await fbSet('deletedEmployees',emp.id,{...emp,deletedAt:Date.now(),deletedDate:new Date().toISOString().slice(0,10)});}
-  await fbDel('employees',_pendingPermDelEmpId);
+  await fbDel('employees',_pendingPermDelEmpId);await fbDel('employeesPrivate',_pendingPermDelEmpId);
   closeModal('confirmPermDeleteEmpModal');toast('עובד נמחק לצמיתות','error');setTimeout(()=>{reloadSchedules();},800);
 });
 
@@ -1113,7 +1126,7 @@ async function saveProfile(){
   const hourlyRate=hourlyRateVal?parseFloat(hourlyRateVal):null;
   if(!name||!phone){toast('נא למלא שם וטלפון','error');return;}
   const emp=_emps.find(e=>e.id===id);
-  await fbSet('employees',id,{...emp,name,role,senior,phone,tz,birth,code,hourlyRate});
+  await saveEmp(id,{...emp,name,role,senior,phone,tz,birth,code,hourlyRate});
   closeModal('empProfileModal');toast('פרטים עודכנו ✓');
 }
 async function addAbsence(){
@@ -1256,7 +1269,7 @@ document.addEventListener('click',async function(e){
   if(e.target.classList.contains('restore-emp-btn')||e.target.closest('.restore-emp-btn')){
     const btn=e.target.classList.contains('restore-emp-btn')?e.target:e.target.closest('.restore-emp-btn');
     const emp=_emps.find(x=>x.id===btn.dataset.empid);
-    if(emp){const {archived,...rest}=emp;await fbSet('employees',emp.id,{...rest,archived:false,active:true});toast('✅ עובד שוחזר!');setTimeout(()=>{reloadSchedules();},800);}
+    if(emp){const {archived,...rest}=emp;await saveEmp(emp.id,{...rest,archived:false,active:true});toast('✅ עובד שוחזר!');setTimeout(()=>{reloadSchedules();},800);}
   }
   if(e.target.classList.contains('perm-del-emp-btn')||e.target.closest('.perm-del-emp-btn')){
     const btn=e.target.classList.contains('perm-del-emp-btn')?e.target:e.target.closest('.perm-del-emp-btn');
@@ -2146,7 +2159,7 @@ window.printReport=function printReport(){
 }
 
 // ===== RESET =====
-async function resetSystem(){if(_readOnlyAdminView){toast('🔍 מצב צפייה בלבד - פעולה חסומה','error');return;}const cols=['employees','shifts','approvals','availability','clockins','confirmed','deletedEmployees','settings'];for(const c of cols){const snap=await getDocs(bc(c));for(const d of snap.docs)await deleteDoc(bd(c,d.id));}}
+async function resetSystem(){if(_readOnlyAdminView){toast('🔍 מצב צפייה בלבד - פעולה חסומה','error');return;}const cols=['employees','employeesPrivate','shifts','approvals','availability','clockins','confirmed','deletedEmployees','absences','settings'];for(const c of cols){const snap=await getDocs(bc(c));for(const d of snap.docs)await deleteDoc(bd(c,d.id));}}
 $('cancelResetBtn').addEventListener('click',()=>closeModal('resetModal'));
 $('confirmResetBtn').addEventListener('click',async()=>{
   if($('resetConfirmInput').value.trim()!=='אפס'){toast('נא להקליד "אפס" לאישור','error');return;}
