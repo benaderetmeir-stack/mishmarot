@@ -167,6 +167,7 @@ body{font-family:"Heebo",sans-serif;background:linear-gradient(135deg,#f5f0e8,#e
 .register-section.open{display:block;animation:slideUp .3s ease;}
 .register-title{font-size:14px;font-weight:700;color:var(--text);margin-bottom:14px;text-align:center;}
 </style>
+<script src="a11y.js" defer></script>
 </head>
 <body>
 <div class="card">
@@ -234,11 +235,14 @@ body{font-family:"Heebo",sans-serif;background:linear-gradient(135deg,#f5f0e8,#e
   </div>
 
   <div style="text-align:center;margin-top:18px">
-    <a href="terms.html" style="font-size:11px;color:var(--text2);text-decoration:underline">תנאי שימוש ומדיניות פרטיות</a>
+    <a href="terms.html" style="font-size:12px;color:var(--text2);text-decoration:underline">תנאי שימוש ומדיניות פרטיות</a>
+    &nbsp;|&nbsp; <a href="support.html" style="font-size:12px;color:var(--text2);text-decoration:underline">עזרה ותמיכה</a>
+    &nbsp;|&nbsp; <a href="accessibility.html" style="font-size:12px;color:var(--text2);text-decoration:underline">הצהרת נגישות</a>
   </div>
 </div>
 
 <script type="module">
+try{if(new URLSearchParams(location.search).get('deleted')==='1'){window.addEventListener('DOMContentLoaded',function(){var e=document.getElementById('loginErr');if(e){e.style.color='var(--green)';e.textContent='החשבון נמחק. תודה שהשתמשת במשמרות.';}});}}catch(e){}
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import{initializeAppCheck,ReCaptchaEnterpriseProvider}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check.js";
 import{getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signInAnonymously,signInWithCustomToken,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -338,7 +342,7 @@ $('loginBtn').addEventListener('click',async()=>{
     showLoading(false);
     if(err.code==='auth/invalid-credential'||err.code==='auth/wrong-password'||err.code==='auth/user-not-found'){
       $('loginErr').textContent='אימייל או סיסמה שגויים';
-    }else{$('loginErr').textContent='שגיאה: '+err.message;}
+    }else{$('loginErr').textContent=friendlyError(err);}
   }
 });
 
@@ -370,7 +374,7 @@ $('registerBtn').addEventListener('click',async()=>{
       $('registerErr').textContent='שגיאה זמנית ביצירת קוד עסק, נסי שוב';
       showLoading(false);return;
     }
-    const businessData={name:business,email,phone,uid,businessCode:bCode,createdAt:Date.now(),createdDate:new Date().toISOString().slice(0,10),active:true,termsAcceptedAt:new Date().toISOString(),termsVersion:'2026-12-03'};
+    const businessData={name:business,email,phone,uid,businessCode:bCode,createdAt:Date.now(),createdDate:new Date().toISOString().slice(0,10),active:true,termsAcceptedAt:new Date().toISOString(),termsVersion:'2026-12-08'};
     await setDoc(doc(db,'businesses',uid),businessData);
     localStorage.setItem('mishmarot_uid',uid);
     localStorage.setItem('mishmarot_business',JSON.stringify(businessData));
@@ -379,7 +383,7 @@ $('registerBtn').addEventListener('click',async()=>{
   }catch(err){
     showLoading(false);
     if(err.code==='auth/email-already-in-use'){$('registerErr').textContent='אימייל כבר קיים';}
-    else{$('registerErr').textContent='שגיאה: '+err.message;}
+    else{$('registerErr').textContent=friendlyError(err);}
   }
 });
 
@@ -415,7 +419,7 @@ $('employeeBtn').addEventListener('click',async()=>{
     if(msg.includes('קוד עסק')||msg.includes('קוד אישי')||msg.includes('לא פעיל')||msg.includes('ניסיונות')){
       $('employeeErr').textContent=msg;
     }else{
-      $('employeeErr').textContent='שגיאה: '+msg;
+      $('employeeErr').textContent=friendlyError(err);
     }
   }
 });
