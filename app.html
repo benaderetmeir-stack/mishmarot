@@ -285,6 +285,7 @@ tr:last-child td{border-bottom:none;}tr:hover td{background:rgba(139,105,20,0.03
   .modal-footer{flex-direction:column;}.modal-footer .bs{width:100%;}
 }
 </style>
+<script src="a11y.js" defer></script>
 </head>
 <body>
 <div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div><p style="color:var(--text2)">מתחבר...</p></div>
@@ -828,7 +829,7 @@ async function autoCloseStaleClockins(){
       // nobody opened the app for days. autoClosed:true lets the manager
       // spot it in reports and review/correct manually if needed.
       const newEntries=entries.slice(0,-1).concat([{...last,out:last.in+THRESHOLD_MS,autoClosed:true}]);
-      try{await fbSet('clockins',key,{entries:newEntries});}catch(e){console.error('auto-close failed for',key,e);}
+      try{await fbSet('clockins',key,{entries:newEntries});}catch(e){console.warn('auto-close failed',e&&e.code);}
     }
   }
 }
@@ -1604,8 +1605,8 @@ async function setAvail(empId,shiftId,val){
     renderMyShifts();
     toast(val==='yes'?'נרשמת כזמין ✓':'נרשמת כלא זמין');
   }catch(err){
-    toast('שגיאה בשמירה: '+err.message,'error');
-    console.error('setAvail error:',err);
+    toast(friendlyError(err),'error');
+    console.warn('setAvail error:',err&&err.code);
   }
 }
 async function reportIssue(empId,shiftId){
@@ -1990,7 +1991,7 @@ async function loadDeletedEmps(){
       if(to)f=f.filter(e=>e.deletedDate<=to);
       document.getElementById('deletedEmpsList').innerHTML=renderDeletedEmpRows(f);
     });
-  }catch(err){document.getElementById('archiveOutput').innerHTML='<p style="color:var(--red)">שגיאה: '+err.message+'</p>';}
+  }catch(err){document.getElementById('archiveOutput').innerHTML='<p style="color:var(--red)">'+esc(friendlyError(err))+'</p>';}
 }
 
 function renderDeletedEmpRows(list){
@@ -2246,14 +2247,13 @@ $('confirmDelAcctBtn').addEventListener('click',async()=>{
   }
   try{localStorage.clear();}catch(e){}
   try{await signOut(auth);}catch(e){}
-  alert('החשבון נמחק. תודה שהשתמשת במשמרות.');
-  window.location.href='login.html';
+  window.location.href='login.html?deleted=1';
 });
 $('confirmResetBtn').addEventListener('click',async()=>{
   if($('resetConfirmInput').value.trim()!=='אפס'){toast('נא להקליד "אפס" לאישור','error');return;}
   $('confirmResetBtn').textContent='מוחק...';$('confirmResetBtn').disabled=true;
   try{await resetSystem();closeModal('resetModal');$('resetConfirmInput').value='';toast('✅ המערכת אופסה!');logout();}
-  catch(err){toast('שגיאה: '+err.message,'error');$('confirmResetBtn').textContent='מחק הכל';$('confirmResetBtn').disabled=false;}
+  catch(err){toast(friendlyError(err),'error');$('confirmResetBtn').textContent='מחק הכל';$('confirmResetBtn').disabled=false;}
 });
 
 // MODALS CLOSE
